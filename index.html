@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เกมจัดกลุ่มรูปทรงเรขาคณิต ป.6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#16324f; --bg2:#2b6777;
+    --ok:#22a861; --bad:#e5484d; --gold:#ffd166;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:'Mitr','Sarabun','Leelawadee UI','Tahoma',sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    color:#fff;
+    font-size:clamp(16px, 1.3vw + 0.7vh, 30px);
+    -webkit-user-select:none; user-select:none;
+  }
+  @media (orientation:portrait){
+    body{font-size:clamp(14px, 3.4vw, 24px)}
+  }
+
+  /* ===== กล้องพื้นหลัง ===== */
+  #video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none;z-index:0}
+  #shade{position:fixed;inset:0;background:rgba(10,20,40,.25);display:none;z-index:1}
+  body.has-camera #video, body.has-camera #shade{display:block}
+  #handCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
+
+  /* ===== โครงหน้าจอ ===== */
+  #app{position:relative;z-index:2;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:.45em;padding:.5em;padding-bottom:max(.5em, env(safe-area-inset-bottom))}
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35em .7em}
+  .title{font-weight:700;font-size:1.1em;text-shadow:0 2px 6px rgba(0,0,0,.6);white-space:nowrap}
+  .stats{display:flex;flex-wrap:wrap;gap:.35em}
+  .stat{background:rgba(0,0,0,.5);border-radius:.6em;padding:.12em .6em;font-weight:600;white-space:nowrap}
+  .stat b{color:var(--gold)}
+  .actions{display:flex;flex-wrap:wrap;gap:.35em}
+  button{
+    font:inherit;font-weight:600;border:0;border-radius:.6em;padding:.3em .8em;cursor:pointer;
+    background:var(--gold);color:#222;box-shadow:0 .15em 0 rgba(0,0,0,.35);
+  }
+  button:active{transform:translateY(.1em);box-shadow:none}
+  button.secondary{background:#e9ecef}
+  #status{font-size:.75em;background:rgba(0,0,0,.5);padding:.15em .6em;border-radius:.6em;align-self:center;text-align:center;max-width:100%}
+
+  .play{display:flex;flex-direction:column;align-items:center;gap:.4em}
+  #cardZone{min-height:4.4em;width:100%;display:flex;align-items:center;justify-content:center}
+  .card{
+    background:#fff;color:#1f1f1f;border:.12em solid #fff;border-radius:1em;
+    padding:.35em 1.1em;display:flex;align-items:center;gap:.45em;
+    font-size:1.55em;font-weight:700;line-height:1.2;
+    box-shadow:0 .3em 1em rgba(0,0,0,.4);
+    touch-action:none;cursor:grab;max-width:94vw;
+  }
+  .card .emoji{font-size:1.4em;line-height:1}
+  .card.hand-hover{outline:.15em dashed var(--gold);outline-offset:.2em}
+  .card.dragging{position:fixed;z-index:40;margin:0;cursor:grabbing;transform:scale(1.06) rotate(-2deg)}
+  .card.returning{transition:left .45s cubic-bezier(.34,1.56,.64,1), top .45s cubic-bezier(.34,1.56,.64,1)}
+  .card.correct{background:var(--ok);color:#fff;border-color:#c6f6d5}
+  .card.wrong{background:var(--bad);color:#fff;animation:shake .4s}
+  .card.fly{transition:left .5s ease-in, top .5s ease-in, transform .5s ease-in, opacity .5s ease-in;opacity:0}
+  @keyframes shake{
+    0%,100%{transform:scale(1.06) translateX(0)}
+    20%{transform:scale(1.06) translateX(-.4em)}
+    40%{transform:scale(1.06) translateX(.4em)}
+    60%{transform:scale(1.06) translateX(-.3em)}
+    80%{transform:scale(1.06) translateX(.3em)}
+  }
+
+  #feedback{
+    min-height:2.5em;width:min(96vw,1150px);text-align:center;padding:.3em .8em;border-radius:.7em;
+    background:rgba(0,0,0,.55);line-height:1.35;font-size:.95em;display:flex;align-items:center;justify-content:center
+  }
+  #feedback.ok{background:rgba(34,168,97,.96)}
+  #feedback.bad{background:rgba(229,72,77,.96)}
+
+  .bins{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:.5em}
+  @media (orientation:portrait){ .bins{grid-template-columns:repeat(2,1fr)} }
+  .bin{
+    --c:#2a9d8f;
+    background:rgba(255,255,255,.9);color:#1f1f1f;border:.2em solid var(--c);border-radius:1em;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;
+    padding:.25em;min-height:0;overflow:hidden;transition:transform .15s, background .25s, box-shadow .15s;
+  }
+  .bin svg{width:2.4em;height:2.4em;color:var(--c);flex:0 0 auto}
+  .bin .name{font-weight:700;font-size:1.1em;text-align:center;line-height:1.15}
+  .bin .placed{font-size:.95em;min-height:1.3em;text-align:center;letter-spacing:.05em}
+  .bin.hover{transform:scale(1.04);background:#fff8dc;box-shadow:0 0 0 .2em var(--gold)}
+  .bin.flash-ok{background:#c6f6d5}
+  .bin.flash-bad{background:#ffd6d6}
+  @media (max-height:520px), (orientation:portrait) and (max-width:420px){
+    .bin svg{width:1.8em;height:1.8em}
+  }
+
+  /* ===== หน้าต่างซ้อน ===== */
+  .overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(10,20,40,.78);padding:.8em}
+  .overlay.hidden{display:none}
+  .panel{background:#fff;color:#1f1f1f;border-radius:1em;width:min(100%,920px);max-height:94dvh;overflow:auto;padding:1em 1.3em;box-shadow:0 1em 3em rgba(0,0,0,.5)}
+  .panel h1{margin:.1em 0 .2em;font-size:1.6em;color:#16324f}
+  .panel h2{margin:.1em 0 .4em;font-size:1.5em;color:#16324f}
+  .panel h3{margin:.8em 0 .4em;font-size:1.15em;color:#16324f}
+  .panel p{margin:.3em 0}
+  .howto{display:grid;gap:.4em;margin:.6em 0}
+  .howto div{background:#f1f5f9;border-radius:.6em;padding:.4em .7em}
+  .row{display:flex;flex-wrap:wrap;gap:.6em;align-items:center;margin-top:.7em}
+  label.check{display:flex;align-items:center;gap:.4em;cursor:pointer}
+  label.check input{width:1.2em;height:1.2em}
+  .big{font-size:1.2em;padding:.4em 1.4em}
+  .sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:.5em}
+  .sumbox{background:#f1f5f9;border-radius:.7em;padding:.5em;text-align:center}
+  .sumbox .v{font-size:1.5em;font-weight:700;color:#16324f}
+  .rev{border:2px solid #e5e7eb;border-radius:.7em;padding:.5em .7em;margin:.4em 0;line-height:1.45}
+  .rev-title{font-weight:700;font-size:1.1em}
+  .badge{display:inline-block;padding:0 .5em;border-radius:.4em;color:#fff;font-weight:600;margin:.1em .15em}
+  .badge.ok{background:var(--ok)}
+  .badge.bad{background:var(--bad)}
+  .trap{color:#b45309;font-weight:600}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<div id="shade"></div>
+<canvas id="handCanvas"></canvas>
+
+<div id="app">
+  <header class="topbar">
+    <div class="title">🔷 จัดกลุ่มรูปทรงเรขาคณิต</div>
+    <div class="stats">
+      <div class="stat">คะแนน <b id="score">0</b></div>
+      <div class="stat">⏱ <b id="timer">00:00</b></div>
+      <div class="stat">ข้อ <b id="progress">0/24</b></div>
+    </div>
+    <div class="actions">
+      <button id="camBtn" class="secondary">📷 เปิดกล้อง</button>
+      <button id="restartBtn">🔄 เริ่มใหม่</button>
+    </div>
+  </header>
+  <div id="status">🖱️ ลากด้วยเมาส์หรือนิ้วบนจอได้เลย</div>
+
+  <section class="play">
+    <div id="cardZone"></div>
+    <div id="feedback" aria-live="polite">หยิบการ์ดไปวางในกลุ่มรูปทรงที่ถูกต้อง</div>
+  </section>
+
+  <section class="bins" id="bins"></section>
+</div>
+
+<!-- หน้าเริ่มเกม -->
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <h1>🔷 เกมจัดกลุ่มรูปทรงเรขาคณิต</h1>
+    <p>คณิตศาสตร์ ป.6 · สิ่งของรอบตัว 24 ชิ้น · 6 กลุ่ม</p>
+    <div class="howto">
+      <div>✋ <b>ใช้มือผ่านกล้อง:</b> จีบนิ้วโป้งกับนิ้วชี้เพื่อหยิบการ์ด แล้วแยกนิ้วเพื่อปล่อยลงกลุ่ม</div>
+      <div>🖱️ <b>ใช้เมาส์หรือจอสัมผัส:</b> กดค้างที่การ์ด แล้วลากไปวางในกลุ่ม</div>
+      <div>✅ วางถูก การ์ดเป็นสีเขียวพร้อมเหตุผล · ❌ วางผิด การ์ดเด้งกลับพร้อมคำใบ้</div>
+      <div>⭐ ถูกครั้งแรกได้ 10 คะแนน · ถูกหลังจากวางผิดได้ 5 คะแนน</div>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="useCam" checked> ใช้กล้องและมือ</label>
+    </div>
+    <div class="row">
+      <button class="big" id="startBtn">▶️ เริ่มเกม</button>
+    </div>
+  </div>
+</div>
+
+<!-- หน้าสรุปผล -->
+<div class="overlay hidden" id="summaryOverlay">
+  <div class="panel" id="summaryPanel"></div>
+</div>
+
+<script>
+/* ================== ข้อมูลเกม ================== */
+const GROUPS = [
+  {id:'sphere',    name:'ทรงกลม',          color:'#e76f51'},
+  {id:'cylinder',  name:'ทรงกระบอก',       color:'#e08e0b'},
+  {id:'cone',      name:'กรวย',            color:'#c9a227'},
+  {id:'rectprism', name:'ปริซึมสี่เหลี่ยม', color:'#2a9d8f'},
+  {id:'triprism',  name:'ปริซึมสามเหลี่ยม', color:'#3a7bd5'},
+  {id:'pyramid',   name:'พีระมิด',          color:'#8e44ad'}
+];
+
+const ITEMS = [
+  {name:'ลูกฟุตบอล', emoji:'⚽', group:'sphere', reason:'กลิ้งได้ทุกทิศ ไม่มีขอบ', hint:'ลองนึกดูว่ามันกลิ้งได้กี่ทิศทาง และมีหน้าแบนบ้างไหม'},
+  {name:'ลูกแก้ว', emoji:'🔮', group:'sphere', reason:'ผิวโค้งรอบตัว ไม่มีหน้าแบน', hint:'ผิวของมันมีส่วนที่แบนราบบ้างไหม'},
+  {name:'ลูกโลกจำลอง', emoji:'🌍', group:'sphere', reason:'ทุกจุดบนผิวห่างจากจุดศูนย์กลางเท่ากัน', hint:'มองจากด้านไหนก็เห็นเป็นรูปอะไร'},
+  {name:'ลูกปิงปอง', emoji:'🏓', group:'sphere', reason:'ไม่มีมุม ไม่มีสัน', hint:'ลองนับมุมและสันดู มีกี่อัน'},
+
+  {name:'กระป๋องน้ำอัดลม', emoji:'🥫', group:'cylinder', reason:'หน้าตัดหัวท้ายเป็นวงกลมเท่ากัน', hint:'ดูฐานด้านบนและด้านล่าง เป็นรูปอะไร มีกี่ฐาน'},
+  {name:'ถ่านไฟฉาย', emoji:'🔋', group:'cylinder', reason:'ตั้งได้ และกลิ้งได้ เพราะมีฐานกลมสองข้าง', hint:'มีฐานกลมสองข้างที่ขนาดเท่ากันหรือไม่'},
+  {name:'แกนกระดาษทิชชู', emoji:'🧻', group:'cylinder', reason:'กลวง แต่รูปร่างยังเป็นทรงกระบอก', hint:'ถึงจะกลวง ให้ดูรูปร่างภายนอก ปลายสองข้างเป็นรูปอะไร'},
+  {name:'ท่อพีวีซี', emoji:'🚰', group:'cylinder', reason:'ยาว มีฐานวงกลมสองข้างเท่ากัน', hint:'ปลายท่อทั้งสองข้างเป็นรูปอะไร'},
+
+  {name:'หมวกวันเกิด', emoji:'🥳', group:'cone', reason:'ฐานวงกลม ปลายแหลมจุดเดียว', hint:'ฐานเป็นรูปอะไร และยอดแหลมกี่จุด'},
+  {name:'โคนไอศกรีม', emoji:'🍦', group:'cone', reason:'ปากเป็นวงกลม ปลายแหลมจุดเดียว กลับหัวก็ยังเป็นทรงเดิม', hint:'ปากโคนเป็นวงกลม ส่วนปลายเป็นอย่างไร'},
+  {name:'งอบ', emoji:'👒', group:'cone', reason:'หมวกชาวนา ฐานกลม ยอดแหลม', hint:'ขอบหมวกเป็นวงกลม ยอดหมวกเป็นอย่างไร'},
+  {name:'กรวยกระดาษใส่ถั่ว', emoji:'🥜', group:'cone', reason:'ม้วนจากกระดาษ ปากกลม ปลายแหลม', hint:'ด้านข้างโค้ง แล้วไปรวมกันที่จุดเดียวหรือไม่'},
+
+  {name:'กล่องนม', emoji:'🥛', group:'rectprism', reason:'ทุกหน้าเป็นสี่เหลี่ยม', hint:'ลองดูทุกหน้าของกล่อง เป็นรูปอะไรบ้าง'},
+  {name:'ก้อนอิฐ', emoji:'🧱', group:'rectprism', reason:'มี 6 หน้า 12 สัน 8 จุดยอด', hint:'นับหน้าดู มีกี่หน้า แต่ละหน้าเป็นรูปอะไร'},
+  {name:'ตู้เย็น', emoji:'❄️', group:'rectprism', reason:'ฐานบนล่างเป็นสี่เหลี่ยมเท่ากัน', hint:'ด้านบนและด้านล่างเป็นรูปอะไร มีขนาดเท่ากันไหม'},
+  {name:'ลูกเต๋า', emoji:'🎲', group:'rectprism', trap:true, reason:'ทุกหน้าเป็นสี่เหลี่ยมจัตุรัส ลูกบาศก์ก็คือปริซึมสี่เหลี่ยมชนิดหนึ่ง', hint:'ลูกบาศก์มีฐานสองฐานที่เท่ากันและขนานกัน เหมือนทรงไหน'},
+
+  {name:'เต็นท์โครงสามเหลี่ยม', emoji:'⛺', group:'triprism', trap:true, reason:'หัวท้ายเป็นสามเหลี่ยม แต่ยอดเป็นสันยาว ไม่ใช่จุดเดียว', hint:'ยอดเต็นท์เป็นจุดเดียว หรือเป็นเส้นยาว'},
+  {name:'แซนด์วิชสามเหลี่ยม', emoji:'🥪', group:'triprism', reason:'หน้าตัดสามเหลี่ยม ด้านข้างเป็นสี่เหลี่ยม', hint:'หน้าบนกับล่างเป็นสามเหลี่ยม แล้วด้านข้างเป็นรูปอะไร'},
+  {name:'แท่งปริซึมแก้ว (ห้องวิทย์)', emoji:'🌈', group:'triprism', reason:'ใช้หักเหแสงเป็นสีรุ้ง หัวท้ายเป็นสามเหลี่ยมเท่ากัน', hint:'ปลายทั้งสองข้างเป็นรูปอะไร มีกี่ข้าง'},
+  {name:'กล่องช็อกโกแลตแท่งสามเหลี่ยม', emoji:'🍫', group:'triprism', reason:'ตัดตรงไหนก็ได้สามเหลี่ยมเท่ากัน', hint:'ถ้าตัดขวางกล่อง จะได้รูปอะไร'},
+
+  {name:'พีระมิดอียิปต์', emoji:'🏜️', group:'pyramid', reason:'ฐานสี่เหลี่ยม หน้าข้างเป็นสามเหลี่ยมมาบรรจบที่ยอด', hint:'หน้าด้านข้างไปรวมกันที่จุดเดียวหรือไม่'},
+  {name:'ขนมเทียน', emoji:'🔺', group:'pyramid', trap:true, reason:'มีหน้าแบนและสันชัด ไม่มีฐานวงกลม จึงไม่ใช่กรวย', hint:'ฐานเป็นวงกลม หรือเป็นรูปเหลี่ยมที่มีสัน'},
+  {name:'หลังคาศาลาทรงยอดแหลมฐานสี่เหลี่ยม', emoji:'🛕', group:'pyramid', reason:'หน้าสามเหลี่ยมทุกด้านไปรวมที่จุดยอด', hint:'หน้าหลังคาเป็นรูปอะไร และไปรวมกันที่ไหน'},
+  {name:'โคมไฟทรงพีระมิด', emoji:'💡', group:'pyramid', reason:'ฐานเป็นรูปหลายเหลี่ยม ยอดแหลมจุดเดียว', hint:'ฐานเป็นรูปเหลี่ยม แล้วยอดเป็นจุดเดียวหรือเป็นสัน'}
+];
+
+const ICONS = {
+  sphere:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3"><circle cx="30" cy="30" r="22"/><ellipse cx="30" cy="30" rx="22" ry="7" stroke-dasharray="4 4"/></svg>',
+  cylinder:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3"><ellipse cx="30" cy="13" rx="16" ry="6"/><line x1="14" y1="13" x2="14" y2="47"/><line x1="46" y1="13" x2="46" y2="47"/><path d="M14 47 A16 6 0 0 0 46 47"/><path d="M14 47 A16 6 0 0 1 46 47" stroke-dasharray="4 4"/></svg>',
+  cone:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 46 L30 8 L48 46"/><path d="M12 46 A18 6 0 0 0 48 46"/><path d="M12 46 A18 6 0 0 1 48 46" stroke-dasharray="4 4"/></svg>',
+  rectprism:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="9" y="22" width="31" height="28"/><path d="M9 22 L20 11 L51 11 L40 22"/><path d="M51 11 L51 39 L40 50"/></svg>',
+  triprism:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M7 48 L19 26 L31 48 Z"/><path d="M19 26 L41 13 L53 35 L31 48"/><path d="M7 48 L29 35 L41 13" stroke-dasharray="4 4"/><path d="M29 35 L53 35" stroke-dasharray="4 4"/></svg>',
+  pyramid:'<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M8 46 L34 54 L52 42"/><path d="M30 7 L8 46 M30 7 L34 54 M30 7 L52 42"/><path d="M8 46 L26 36 L52 42 M30 7 L26 36" stroke-dasharray="4 4"/></svg>'
+};
+
+const groupById = Object.fromEntries(GROUPS.map(g => [g.id, g]));
+
+/* ================== ตัวแปรสถานะ ================== */
+const $ = s => document.querySelector(s);
+const binsEl = $('#bins'), cardZone = $('#cardZone'), feedbackEl = $('#feedback');
+let queue = [], pos = 0, score = 0, firstTry = 0, wrongTotal = 0;
+let mistakes = new Map();
+let tStart = 0, timerId = null, playing = false, busy = false;
+let card = null, placeholder = null, drag = null;
+let placed = {};
+
+/* ================== สร้างกล่องกลุ่ม ================== */
+function buildBins(){
+  binsEl.innerHTML = '';
+  GROUPS.forEach(g => {
+    const b = document.createElement('div');
+    b.className = 'bin';
+    b.dataset.id = g.id;
+    b.style.setProperty('--c', g.color);
+    b.innerHTML = ICONS[g.id] + '<div class="name">' + g.name + '</div><div class="placed"></div>';
+    binsEl.appendChild(b);
+  });
+}
+function updateBin(id){
+  const b = binsEl.querySelector('.bin[data-id="' + id + '"] .placed');
+  if (b) b.textContent = (placed[id] || []).join(' ');
+}
+
+/* ================== เริ่มเกม ================== */
+function shuffle(a){
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function newGame(){
+  drag = null; busy = false;
+  if (placeholder){ placeholder.remove(); placeholder = null; }
+  queue = shuffle(ITEMS.map(x => Object.assign({}, x, {missed:false})));
+  pos = 0; score = 0; firstTry = 0; wrongTotal = 0;
+  mistakes = new Map();
+  placed = {};
+  GROUPS.forEach(g => { placed[g.id] = []; updateBin(g.id); });
+  setFeedback('หยิบการ์ดไปวางในกลุ่มรูปทรงที่ถูกต้อง', '');
+  $('#summaryOverlay').classList.add('hidden');
+  $('#startOverlay').classList.add('hidden');
+  tStart = performance.now();
+  clearInterval(timerId);
+  timerId = setInterval(updateTimer, 250);
+  updateTimer();
+  playing = true;
+  updateStats();
+  renderCard();
+}
+
+function fmtTime(sec){
+  sec = Math.floor(sec);
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+function elapsed(){ return (performance.now() - tStart) / 1000; }
+function updateTimer(){ $('#timer').textContent = fmtTime(playing ? elapsed() : 0); }
+function updateStats(){
+  $('#score').textContent = score;
+  $('#progress').textContent = Math.min(pos + 1, queue.length) + '/' + queue.length;
+}
+function setFeedback(html, type){
+  feedbackEl.innerHTML = html;
+  feedbackEl.className = type || '';
+}
+
+/* ================== การ์ด ================== */
+function renderCard(){
+  cardZone.innerHTML = '';
+  card = null;
+  if (pos >= queue.length){ finish(); return; }
+  const it = queue[pos];
+  card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<span class="emoji">' + it.emoji + '</span><span>' + it.name + '</span>';
+  card.addEventListener('pointerdown', onPointerDown);
+  card.addEventListener('pointermove', onPointerMove);
+  card.addEventListener('pointerup', onPointerUp);
+  card.addEventListener('pointercancel', onPointerUp);
+  cardZone.appendChild(card);
+}
+
+function startDrag(x, y, source){
+  if (!playing || busy || drag || !card) return false;
+  const r = card.getBoundingClientRect();
+  placeholder = document.createElement('div');
+  placeholder.style.width = r.width + 'px';
+  placeholder.style.height = r.height + 'px';
+  cardZone.insertBefore(placeholder, card);
+  card.style.width = r.width + 'px';
+  card.style.left = r.left + 'px';
+  card.style.top = r.top + 'px';
+  card.classList.remove('hand-hover');
+  card.classList.add('dragging');
+  drag = {source: source, offX: x - r.left, offY: y - r.top, pointerId: null};
+  return true;
+}
+
+function cardCenter(){
+  const r = card.getBoundingClientRect();
+  return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+}
+
+function findBin(x, y){
+  for (const b of binsEl.children){
+    const r = b.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return b;
+  }
+  return null;
+}
+
+function setHover(bin){
+  for (const b of binsEl.children) b.classList.toggle('hover', b === bin);
+}
+
+function moveDrag(x, y){
+  if (!drag || !card) return;
+  card.style.left = (x - drag.offX) + 'px';
+  card.style.top = (y - drag.offY) + 'px';
+  const c = cardCenter();
+  setHover(findBin(c.x, c.y) || findBin(x, y));
+}
+
+function endDrag(x, y){
+  if (!drag || !card) return;
+  const c = cardCenter();
+  const bin = findBin(c.x, c.y) || findBin(x, y);
+  setHover(null);
+  drag = null;
+  if (!bin){
+    setFeedback('ยังไม่ได้วางลงกลุ่ม ลองลากไปปล่อยในกล่องกลุ่มรูปทรง', '');
+    bounceBack();
+    return;
+  }
+  judge(bin);
+}
+
+function flash(bin, kind){
+  const cls = kind === 'ok' ? 'flash-ok' : 'flash-bad';
+  bin.classList.add(cls);
+  setTimeout(() => bin.classList.remove(cls), 700);
+}
+
+function judge(bin){
+  const it = queue[pos];
+  const g = bin.dataset.id;
+  if (g === it.group){
+    busy = true;
+    score += it.missed ? 5 : 10;
+    if (!it.missed) firstTry++;
+    card.classList.add('correct');
+    flash(bin, 'ok');
+    setFeedback('✅ ถูกต้อง! <b>' + it.name + '</b> เป็น <b>' + groupById[g].name + '</b> เพราะ' + it.reason, 'ok');
+    placed[g].push(it.emoji);
+    updateBin(g);
+    $('#score').textContent = score;
+    setTimeout(() => flyTo(bin), 650);
+  } else {
+    wrongTotal++;
+    it.missed = true;
+    if (!mistakes.has(it.name)) mistakes.set(it.name, {item: it, wrong: []});
+    const rec = mistakes.get(it.name);
+    if (!rec.wrong.includes(g)) rec.wrong.push(g);
+    card.classList.add('wrong');
+    flash(bin, 'bad');
+    setFeedback('❌ ยังไม่ใช่ “' + groupById[g].name + '” · 💡 คำใบ้: ' + it.hint, 'bad');
+    bounceBack();
+  }
+}
+
+function bounceBack(){
+  if (!card || !placeholder) return;
+  busy = true;
+  const h = placeholder.getBoundingClientRect();
+  card.classList.add('returning');
+  requestAnimationFrame(() => {
+    card.style.left = h.left + 'px';
+    card.style.top = h.top + 'px';
+  });
+  setTimeout(() => { resetCard(); busy = false; }, 520);
+}
+
+function resetCard(){
+  if (!card) return;
+  card.classList.remove('dragging', 'returning', 'wrong');
+  card.style.cssText = '';
+  if (placeholder){ placeholder.remove(); placeholder = null; }
+}
+
+function flyTo(bin){
+  if (!card) return;
+  const r = bin.getBoundingClientRect();
+  const cr = card.getBoundingClientRect();
+  card.classList.add('fly');
+  card.style.left = (r.left + r.width / 2 - cr.width / 2) + 'px';
+  card.style.top = (r.top + r.height / 2 - cr.height / 2) + 'px';
+  card.style.transform = 'scale(.2)';
+  setTimeout(() => {
+    if (placeholder){ placeholder.remove(); placeholder = null; }
+    pos++;
+    busy = false;
+    updateStats();
+    renderCard();
+  }, 540);
+}
+
+/* ================== เมาส์และจอสัมผัส ================== */
+function onPointerDown(e){
+  e.preventDefault();
+  if (startDrag(e.clientX, e.clientY, 'pointer')){
+    drag.pointerId = e.pointerId;
+    try { card.setPointerCapture(e.pointerId); } catch(err){}
+  }
+}
+function onPointerMove(e){
+  if (drag && drag.source === 'pointer' && drag.pointerId === e.pointerId) moveDrag(e.clientX, e.clientY);
+}
+function onPointerUp(e){
+  if (drag && drag.source === 'pointer' && drag.pointerId === e.pointerId) endDrag(e.clientX, e.clientY);
+}
+
+/* ================== สรุปผล ================== */
+function finish(){
+  playing = false;
+  clearInterval(timerId);
+  const total = queue.length;
+  const time = fmtTime(elapsed());
+  const pct = Math.round(firstTry / total * 100);
+  let msg = 'พยายามต่อไป ทบทวนข้อที่ผิดแล้วลองใหม่อีกครั้งนะ 💪';
+  if (pct === 100) msg = 'ยอดเยี่ยมมาก! ถูกทุกข้อตั้งแต่ครั้งแรก 🏆';
+  else if (pct >= 80) msg = 'เก่งมาก! เกือบเต็มแล้ว 🌟';
+  else if (pct >= 60) msg = 'ดีมาก! ทบทวนอีกนิดจะเก่งขึ้นอีก 👍';
+
+  let html = '<h2>🎉 สรุปผล</h2><p>' + msg + '</p>';
+  html += '<div class="sumgrid">' +
+    '<div class="sumbox"><div>คะแนน</div><div class="v">' + score + '/' + (total * 10) + '</div></div>' +
+    '<div class="sumbox"><div>เวลา</div><div class="v">' + time + '</div></div>' +
+    '<div class="sumbox"><div>ถูกครั้งแรก</div><div class="v">' + firstTry + '/' + total + '</div></div>' +
+    '<div class="sumbox"><div>วางผิดทั้งหมด</div><div class="v">' + wrongTotal + ' ครั้ง</div></div>' +
+  '</div>';
+
+  html += '<h3>📝 ทบทวนข้อที่ผิด</h3>';
+  if (mistakes.size === 0){
+    html += '<p>ไม่มีข้อที่ผิดเลย เยี่ยมมาก! ✨</p>';
+  } else {
+    queue.forEach(it => {
+      const rec = mistakes.get(it.name);
+      if (!rec) return;
+      html += '<div class="rev">' +
+        '<div class="rev-title">' + it.emoji + ' ' + it.name + (it.trap ? ' <span class="trap">⚠️ ข้อที่มักสับสน</span>' : '') + '</div>' +
+        '<div>เคยวางใน: ' + rec.wrong.map(g => '<span class="badge bad">' + groupById[g].name + '</span>').join('') + '</div>' +
+        '<div>คำตอบที่ถูก: <span class="badge ok">' + groupById[it.group].name + '</span></div>' +
+        '<div>เหตุผล: ' + it.reason + '</div>' +
+      '</div>';
+    });
+  }
+  html += '<div class="row"><button class="big" id="againBtn">🔄 เล่นอีกครั้ง</button></div>';
+  $('#summaryPanel').innerHTML = html;
+  $('#summaryOverlay').classList.remove('hidden');
+  $('#againBtn').addEventListener('click', newGame);
+  setFeedback('จบเกมแล้ว! กด “เริ่มใหม่” เพื่อเล่นอีกครั้ง', '');
+}
+
+/* ================== กล้องและการตรวจจับมือ ================== */
+const video = $('#video');
+const canvas = $('#handCanvas');
+const ctx = canvas.getContext('2d');
+const statusEl = $('#status');
+let stream = null, cameraOn = false, landmarker = null, loadingHands = false, lastVideoTime = -1;
+const hand = {pinched:false, x:0, y:0, has:false, missing:0, init:false};
+
+const MP_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+const MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+function setStatus(t){ statusEl.textContent = t; }
+
+function resizeCanvas(){
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+async function startCamera(){
+  if (cameraOn) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    fallbackMode('เบราว์เซอร์นี้เปิดกล้องไม่ได้');
+    return;
+  }
+  setStatus('📷 กำลังเปิดกล้อง…');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}},
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    cameraOn = true;
+    document.body.classList.add('has-camera');
+    $('#camBtn').textContent = '📷 ปิดกล้อง';
+    loadHands();
+  } catch(err){
+    fallbackMode('เปิดกล้องไม่ได้');
+  }
+}
+
+function fallbackMode(reason){
+  cameraOn = false;
+  document.body.classList.remove('has-camera');
+  $('#camBtn').textContent = '📷 เปิดกล้อง';
+  setStatus('🖱️ ' + reason + ' · เล่นด้วยเมาส์หรือนิ้วบนจอได้เลย');
+}
+
+function stopCamera(){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  video.srcObject = null;
+  cameraOn = false;
+  document.body.classList.remove('has-camera');
+  if (drag && drag.source === 'hand') endDrag(hand.x, hand.y);
+  hand.pinched = false; hand.has = false;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (card) card.classList.remove('hand-hover');
+  $('#camBtn').textContent = '📷 เปิดกล้อง';
+  setStatus('🖱️ ปิดกล้องแล้ว · เล่นด้วยเมาส์หรือนิ้วบนจอได้เลย');
+}
+
+async function loadHands(){
+  if (landmarker){ startHandLoop(); return; }
+  if (loadingHands) return;
+  loadingHands = true;
+  setStatus('✋ กำลังโหลดระบบตรวจจับมือ… (ระหว่างนี้ใช้เมาส์หรือนิ้วได้)');
+  try {
+    const vision = await import(MP_URL);
+    const fileset = await vision.FilesetResolver.forVisionTasks(MP_WASM);
+    const opts = delegate => ({
+      baseOptions: {modelAssetPath: MP_MODEL, delegate: delegate},
+      runningMode: 'VIDEO',
+      numHands: 1
+    });
+    try {
+      landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('GPU'));
+    } catch(e){
+      landmarker = await vision.HandLandmarker.createFromOptions(fileset, opts('CPU'));
+    }
+    loadingHands = false;
+    if (cameraOn){
+      setStatus('✋ พร้อมแล้ว: ยกมือขึ้น จีบนิ้วโป้งกับนิ้วชี้เพื่อหยิบ');
+      startHandLoop();
+    }
+  } catch(err){
+    loadingHands = false;
+    setStatus('⚠️ โหลดระบบตรวจจับมือไม่ได้ (ต้องต่ออินเทอร์เน็ต) · ใช้เมาส์หรือนิ้วบนจอแทน');
+  }
+}
+
+function startHandLoop(){
+  lastVideoTime = -1;
+  requestAnimationFrame(handLoop);
+}
+
+function handLoop(){
+  if (!cameraOn || !landmarker) return;
+  requestAnimationFrame(handLoop);
+  if (video.readyState < 2 || !video.videoWidth) return;
+  if (video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  let res;
+  try { res = landmarker.detectForVideo(video, performance.now()); }
+  catch(e){ return; }
+  processHand(res);
+}
+
+/* แปลงพิกัดจากภาพกล้อง (object-fit: cover + กลับซ้ายขวา) เป็นพิกัดบนจอ */
+function toScreen(p){
+  const W = innerWidth, H = innerHeight;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(W / vw, H / vh);
+  const dw = vw * s, dh = vh * s;
+  const ox = (W - dw) / 2, oy = (H - dh) / 2;
+  return {x: ox + (1 - p.x) * dw, y: oy + p.y * dh};
+}
+function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function processHand(res){
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  const lm = res && res.landmarks && res.landmarks[0];
+  if (!lm){
+    hand.missing++;
+    if (hand.has && hand.missing > 10){
+      hand.has = false;
+      if (drag && drag.source === 'hand') endDrag(hand.x, hand.y);
+      hand.pinched = false;
+      if (card) card.classList.remove('hand-hover');
+      setStatus('✋ ไม่พบมือ · ยกมือให้อยู่ในกล้อง');
+    }
+    return;
+  }
+  hand.missing = 0;
+  if (!hand.has){ hand.has = true; setStatus('✋ พบมือแล้ว · จีบนิ้วเพื่อหยิบ แยกนิ้วเพื่อปล่อย'); }
+
+  const pts = lm.map(toScreen);
+  const thumb = pts[4], index = pts[8];
+  const size = dist(pts[0], pts[9]) || 1;
+  const ratio = dist(thumb, index) / size;
+  const mx = (thumb.x + index.x) / 2, my = (thumb.y + index.y) / 2;
+
+  if (!hand.init){ hand.x = mx; hand.y = my; hand.init = true; }
+  hand.x += (mx - hand.x) * 0.55;
+  hand.y += (my - hand.y) * 0.55;
+
+  if (!hand.pinched && ratio < 0.33){
+    hand.pinched = true;
+    onPinchStart();
+  } else if (hand.pinched && ratio > 0.5){
+    hand.pinched = false;
+    if (drag && drag.source === 'hand') endDrag(hand.x, hand.y);
+  }
+
+  if (hand.pinched && drag && drag.source === 'hand') moveDrag(hand.x, hand.y);
+
+  if (card && !drag){
+    card.classList.toggle('hand-hover', nearCard(hand.x, hand.y));
+  }
+
+  drawHand(pts);
+}
+
+function nearCard(x, y){
+  if (!card || busy) return false;
+  const r = card.getBoundingClientRect(), pad = 40;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
+
+function onPinchStart(){
+  if (nearCard(hand.x, hand.y)) startDrag(hand.x, hand.y, 'hand');
+}
+
+function drawHand(pts){
+  [12, 16, 20].forEach(i => {
+    ctx.beginPath();
+    ctx.arc(pts[i].x, pts[i].y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.fill();
+  });
+  const t = pts[4], f = pts[8];
+  ctx.beginPath();
+  ctx.moveTo(t.x, t.y); ctx.lineTo(f.x, f.y);
+  ctx.strokeStyle = hand.pinched ? '#22a861' : 'rgba(255,255,255,.85)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  [t, f].forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = hand.pinched ? '#22a861' : '#ffd166';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+  });
+  ctx.beginPath();
+  ctx.arc(hand.x, hand.y, hand.pinched ? 14 : 24, 0, Math.PI * 2);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = hand.pinched ? '#22a861' : '#ffffff';
+  ctx.stroke();
+}
+
+/* ================== ปุ่มต่าง ๆ ================== */
+$('#startBtn').addEventListener('click', () => {
+  if ($('#useCam').checked) startCamera();
+  else setStatus('🖱️ เล่นด้วยเมาส์หรือนิ้วบนจอ');
+  newGame();
+});
+$('#restartBtn').addEventListener('click', newGame);
+$('#camBtn').addEventListener('click', () => { cameraOn ? stopCamera() : startCamera(); });
+
+buildBins();
+GROUPS.forEach(g => { placed[g.id] = []; });
+</script>
+</body>
+</html>
